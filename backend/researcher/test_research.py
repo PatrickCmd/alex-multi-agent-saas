@@ -17,6 +17,7 @@ def get_service_url():
         # Get service ARN first
         result = subprocess.run([
             "aws", "apprunner", "list-services",
+            "--profile", "aiengineer",
             "--query", "ServiceSummaryList[?ServiceName=='alex-researcher'].ServiceArn",
             "--output", "json"
         ], capture_output=True, text=True, check=True)
@@ -32,6 +33,7 @@ def get_service_url():
         # Get service URL
         result = subprocess.run([
             "aws", "apprunner", "describe-service",
+            "--profile", "aiengineer",
             "--service-arn", service_arn,
             "--query", "Service.ServiceUrl",
             "--output", "text"

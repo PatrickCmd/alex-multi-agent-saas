@@ -38,7 +38,7 @@ def main():
     # Get AWS account ID
     print("\nGetting AWS account details...")
     account_id = run_command(
-        ["aws", "sts", "get-caller-identity", "--query", "Account", "--output", "text"],
+        ["aws", "sts", "get-caller-identity", "--profile", "aiengineer", "--query", "Account", "--output", "text"],
         capture_output=True,
     )
 
@@ -74,7 +74,7 @@ def main():
     # Login to ECR
     print("\nLogging in to ECR...")
     password = run_command(
-        ["aws", "ecr", "get-login-password", "--region", region], capture_output=True
+        ["aws", "ecr", "get-login-password", "--profile", "aiengineer", "--region", region], capture_output=True
     )
 
     login_cmd = ["docker", "login", "--username", "AWS", "--password-stdin", ecr_url]
@@ -134,6 +134,8 @@ def main():
                 "aws",
                 "apprunner",
                 "list-services",
+                "--profile",
+                "aiengineer",
                 "--region",
                 region,
                 "--query",
@@ -157,6 +159,8 @@ def main():
                         "aws",
                         "apprunner",
                         "describe-service",
+                        "--profile",
+                        "aiengineer",
                         "--service-arn",
                         service_arn,
                         "--region",
@@ -176,6 +180,8 @@ def main():
                         "aws",
                         "apprunner",
                         "update-service",
+                        "--profile",
+                        "aiengineer",
                         "--service-arn",
                         service_arn,
                         "--region",
@@ -219,6 +225,8 @@ def main():
                             "aws",
                             "apprunner",
                             "describe-service",
+                            "--profile",
+                            "aiengineer",
                             "--service-arn",
                             service_arn,
                             "--region",
@@ -243,6 +251,8 @@ def main():
                                 "aws",
                                 "apprunner",
                                 "describe-service",
+                                "--profile",
+                                "aiengineer",
                                 "--service-arn",
                                 service_arn,
                                 "--region",
@@ -267,6 +277,8 @@ def main():
                                 "aws",
                                 "apprunner",
                                 "list-operations",
+                                "--profile",
+                                "aiengineer",
                                 "--service-arn",
                                 service_arn,
                                 "--region",

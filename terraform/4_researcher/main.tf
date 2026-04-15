@@ -14,6 +14,7 @@ terraform {
 
 provider "aws" {
   region = var.aws_region
+  profile = "aiengineer"
 }
 
 # Data source for current caller identity
@@ -33,6 +34,28 @@ resource "aws_ecr_repository" "researcher" {
     scan_on_push = false
   }
   
+  tags = {
+    Project = "alex"
+    Part    = "4"
+  }
+}
+
+# ========================================
+# App Runner Auto-scaling Configuration
+# ========================================
+# max_concurrency=1 means each instance serves ONE request at a time. With
+# /research calls taking 80-110s and App Runner's ~120s upstream timeout,
+# queueing a second request on the same instance guarantees a 504. By
+# forcing 1-per-instance, App Runner will scale out to `max_size` instances
+# so every concurrent caller gets its own CPU/memory and finishes in time.
+
+resource "aws_apprunner_auto_scaling_configuration_version" "researcher" {
+  auto_scaling_configuration_name = "alex-researcher-scaling"
+
+  max_concurrency = var.apprunner_max_concurrency
+  min_size        = var.apprunner_min_size
+  max_size        = var.apprunner_max_size
+
   tags = {
     Project = "alex"
     Part    = "4"
@@ -154,7 +177,11 @@ resource "aws_apprunner_service" "researcher" {
     memory = "2 GB"
     instance_role_arn = aws_iam_role.app_runner_instance_role.arn
   }
-  
+
+  # Attach the custom auto-scaling configuration so concurrent /research
+  # calls each get their own instance instead of queuing past the 120s cap.
+  auto_scaling_configuration_arn = aws_apprunner_auto_scaling_configuration_version.researcher.arn
+
   tags = {
     Project = "alex"
     Part    = "4"
@@ -256,7 +283,8 @@ resource "aws_scheduler_schedule" "research_schedule" {
     mode = "OFF"
   }
   
-  schedule_expression = "rate(2 hours)"
+  # schedule_expression = "rate(2 hours)"
+  schedule_expression = "rate(30 minutes)"
   
   target {
     arn      = aws_lambda_function.scheduler_lambda[0].arn

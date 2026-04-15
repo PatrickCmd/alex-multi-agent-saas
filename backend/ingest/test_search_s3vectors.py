@@ -4,6 +4,7 @@ This demonstrates how to search the indexed documents.
 """
 
 import os
+import sys
 import json
 import boto3
 from dotenv import load_dotenv
@@ -131,22 +132,31 @@ def main():
     print(f"Bucket: {VECTOR_BUCKET}")
     print(f"Index: {INDEX_NAME}")
     print()
-    
+
+    # If a query was passed on the command line, search for that only
+    if len(sys.argv) > 1:
+        user_query = " ".join(sys.argv[1:])
+        print("=" * 60)
+        print(f"Semantic Search: {user_query!r}")
+        print("=" * 60)
+        search_vectors(user_query, k=5)
+        return
+
     # List all vectors
     list_all_vectors()
-    
+
     # Example searches
     print("=" * 60)
     print("Example Semantic Searches")
     print("=" * 60)
-    
+
     # Search for specific concepts
     search_queries = [
         "electric vehicles and sustainable transportation",
         "cloud computing and AWS services",
         "artificial intelligence and GPU computing"
     ]
-    
+
     for query in search_queries:
         search_vectors(query, k=3)
     

@@ -20,12 +20,14 @@ cluster_arn = os.environ.get("AURORA_CLUSTER_ARN")
 secret_arn = os.environ.get("AURORA_SECRET_ARN")
 database = os.environ.get("AURORA_DATABASE", "alex")
 region = os.environ.get("DEFAULT_AWS_REGION", "us-east-1")
+profile = os.environ.get("AWS_PROFILE", "aiengineer")
 
 if not cluster_arn or not secret_arn:
     print("❌ Missing AURORA_CLUSTER_ARN or AURORA_SECRET_ARN in .env file")
     exit(1)
 
-client = boto3.client("rds-data", region_name=region)
+session = boto3.Session(profile_name=profile, region_name=region)
+client = session.client("rds-data")
 
 # Define popular ETF instruments with realistic allocation data
 # All percentages should sum to 100 for each allocation type

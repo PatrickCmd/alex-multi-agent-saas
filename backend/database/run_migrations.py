@@ -17,11 +17,13 @@ cluster_arn = os.environ.get("AURORA_CLUSTER_ARN")
 secret_arn = os.environ.get("AURORA_SECRET_ARN")
 database = os.environ.get("AURORA_DATABASE", "alex")
 region = os.environ.get("DEFAULT_AWS_REGION", "us-east-1")
+profile = os.environ.get("AWS_PROFILE", "aiengineer")
 
 if not cluster_arn or not secret_arn:
     raise ValueError("Missing AURORA_CLUSTER_ARN or AURORA_SECRET_ARN in environment variables")
 
-client = boto3.client("rds-data", region_name=region)
+session = boto3.Session(profile_name=profile, region_name=region)
+client = session.client("rds-data")
 
 # Read migration file
 with open("migrations/001_schema.sql") as f:

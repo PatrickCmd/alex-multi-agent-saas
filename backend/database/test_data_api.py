@@ -14,9 +14,15 @@ from dotenv import load_dotenv
 # Load environment variables
 load_dotenv(override=True)
 
+AWS_PROFILE = os.getenv('AWS_PROFILE', 'aiengineer')
+
+def get_session():
+    """Get a boto3 session using the configured profile"""
+    return boto3.Session(profile_name=AWS_PROFILE)
+
 def get_current_region():
     """Get the current AWS region from the session"""
-    session = boto3.Session()
+    session = get_session()
     return session.region_name or os.getenv('DEFAULT_AWS_REGION', 'us-east-1')
 
 def get_cluster_details(region):
@@ -30,7 +36,7 @@ def get_cluster_details(region):
         print(f"📋 Using configuration from .env file")
         
         # Verify the cluster exists and Data API is enabled
-        rds_client = boto3.client('rds', region_name=region)
+        rds_client = get_session().client('rds', region_name=region)
         try:
             cluster_id = cluster_arn.split(':')[-1]
             response = rds_client.describe_db_clusters(
@@ -60,8 +66,9 @@ def get_cluster_details(region):
     print("   AURORA_SECRET_ARN=<your-secret-arn>")
     print("\nAttempting to auto-discover Aurora resources...")
     
-    rds_client = boto3.client('rds', region_name=region)
-    secrets_client = boto3.client('secretsmanager', region_name=region)
+    session = get_session()
+    rds_client = session.client('rds', region_name=region)
+    secrets_client = session.client('secretsmanager', region_name=region)
     
     try:
         # Get cluster ARN
@@ -111,7 +118,7 @@ def get_cluster_details(region):
 
 def test_data_api(cluster_arn, secret_arn, region):
     """Test the Data API connection"""
-    client = boto3.client('rds-data', region_name=region)
+    client = get_session().client('rds-data', region_name=region)
     
     print(f"\n🔍 Testing Data API Connection")
     print(f"   Region: {region}")
@@ -219,10 +226,11 @@ def main():
     """Main function"""
     print("🚀 Aurora Data API Connection Test")
     print("=" * 50)
-    
+
     # Get current region
     region = get_current_region()
     print(f"📍 Using AWS Region: {region}")
+    print(f"👤 Using AWS Profile: {AWS_PROFILE}")
     
     # Get cluster and secret ARNs
     cluster_arn, secret_arn = get_cluster_details(region)

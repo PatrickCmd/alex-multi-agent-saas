@@ -52,8 +52,10 @@ class DataAPIClient:
                 "Set AURORA_CLUSTER_ARN and AURORA_SECRET_ARN environment variables."
             )
 
-        self.region = os.environ.get("DEFAULT_AWS_REGION", "us-east-1")
-        self.client = boto3.client("rds-data", region_name=self.region)
+        self.region = region or os.environ.get("DEFAULT_AWS_REGION", "us-east-1")
+        profile = os.environ.get("AWS_PROFILE", "aiengineer")
+        session = boto3.Session(profile_name=profile, region_name=self.region)
+        self.client = session.client("rds-data")
 
     def execute(self, sql: str, parameters: List[Dict] = None) -> Dict:
         """

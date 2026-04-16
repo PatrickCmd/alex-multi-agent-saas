@@ -53,7 +53,7 @@ class DataAPIClient:
             )
 
         self.region = region or os.environ.get("DEFAULT_AWS_REGION", "us-east-1")
-        profile = os.environ.get("AWS_PROFILE", "aiengineer")
+        profile = os.environ.get("AWS_PROFILE")  # None in Lambda, set locally via .env
         session = boto3.Session(profile_name=profile, region_name=self.region)
         self.client = session.client("rds-data")
 

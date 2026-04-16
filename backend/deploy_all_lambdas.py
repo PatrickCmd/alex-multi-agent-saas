@@ -20,6 +20,9 @@ import subprocess
 import os
 from pathlib import Path
 from typing import List, Tuple
+from dotenv import load_dotenv
+
+load_dotenv(override=True)
 
 def taint_and_deploy_via_terraform() -> bool:
     """
@@ -34,36 +37,23 @@ def taint_and_deploy_via_terraform() -> bool:
         print(f"❌ Terraform directory not found: {terraform_dir}")
         return False
     
-    # Lambda function names to taint
+    # Lambda function names to force-replace
     lambda_functions = ['planner', 'tagger', 'reporter', 'charter', 'retirement']
-    
-    print("📌 Step 1: Tainting Lambda functions to force recreation...")
-    print("-" * 50)
-    
-    # Taint each Lambda function
+
+    # Build terraform apply command with -replace flags
+    replace_args = []
     for func in lambda_functions:
-        print(f"   Tainting aws_lambda_function.{func}...")
-        result = subprocess.run(
-            ['terraform', 'taint', f'aws_lambda_function.{func}'],
-            cwd=terraform_dir,
-            capture_output=True,
-            text=True
-        )
-        
-        if result.returncode == 0 or "already" in result.stderr:
-            print(f"      ✓ {func} marked for recreation")
-        elif "No such resource instance" in result.stderr:
-            print(f"      ⚠️ {func} doesn't exist (will be created)")
-        else:
-            print(f"      ⚠️ Warning: {result.stderr[:100]}")
-    
-    print()
-    print("🚀 Step 2: Running terraform apply...")
+        replace_args.extend(['-replace', f'aws_lambda_function.{func}'])
+
+    print("🚀 Running terraform apply with -replace for all Lambda functions...")
     print("-" * 50)
-    
-    # Run terraform apply
+    for func in lambda_functions:
+        print(f"   -replace aws_lambda_function.{func}")
+    print()
+
+    # Run terraform apply with -replace flags
     result = subprocess.run(
-        ['terraform', 'apply', '-auto-approve'],
+        ['terraform', 'apply', '-auto-approve'] + replace_args,
         cwd=terraform_dir,
         capture_output=False,  # Show output directly
         text=True
@@ -133,9 +123,11 @@ def main():
     
     # Get AWS account ID
     try:
-        sts_client = boto3.client('sts')
+        profile = os.environ.get('AWS_PROFILE', 'aiengineer')
+        session = boto3.Session(profile_name=profile)
+        sts_client = session.client('sts')
         account_id = sts_client.get_caller_identity()['Account']
-        region = boto3.Session().region_name
+        region = session.region_name
         print(f"AWS Account: {account_id}")
         print(f"AWS Region: {region}")
     except Exception as e:

@@ -17,6 +17,13 @@ import os
 import json
 import time
 from pathlib import Path
+from dotenv import load_dotenv
+
+load_dotenv(override=True)
+
+# Ensure AWS_PROFILE is set for all aws CLI subprocess calls
+if not os.environ.get("AWS_PROFILE"):
+    os.environ["AWS_PROFILE"] = "aiengineer"
 
 
 def run_command(cmd, cwd=None, check=True, capture_output=False, env=None):
@@ -66,7 +73,7 @@ def check_prerequisites():
 
     # Check AWS credentials
     try:
-        run_command(["aws", "sts", "get-caller-identity"], capture_output=True)
+        run_command(["aws", "sts", "get-caller-identity", "--profile", "aiengineer"], capture_output=True)
         print("  ✅ AWS credentials configured")
     except subprocess.CalledProcessError:
         print("  ❌ AWS credentials not configured. Run 'aws configure'")

@@ -14,6 +14,7 @@ from dotenv import load_dotenv
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 from litellm.exceptions import RateLimitError
 
+from guardrails import sanitize_user_input
 from src.schemas import InstrumentCreate
 from templates import TAGGER_INSTRUCTIONS, CLASSIFICATION_PROMPT
 
@@ -97,6 +98,7 @@ class InstrumentClassification(BaseModel):
 
     symbol: str = Field(description="Ticker symbol of the instrument")
     name: str = Field(description="Name of the instrument")
+    rationale: str = Field(description="Detailed explanation of why these classifications were chosen, including specific factors considered")
     instrument_type: str = Field(description="Type: etf, stock, mutual_fund, bond_fund, etc.")
     current_price: float = Field(description="Current price per share in USD", gt=0)
 
@@ -180,9 +182,11 @@ async def classify_instrument(
 
         model = LitellmModel(model=f"bedrock/{model_id}")
 
-        # Create the classification task
+        # Create the classification task (sanitize name since it may originate from user input)
         task = CLASSIFICATION_PROMPT.format(
-            symbol=symbol, name=name, instrument_type=instrument_type
+            symbol=symbol,
+            name=sanitize_user_input(name),
+            instrument_type=instrument_type,
         )
 
         # Run the agent (following gameplan pattern exactly)
@@ -198,7 +202,10 @@ async def classify_instrument(
             result = await Runner.run(agent, input=task, max_turns=5)
 
             # Extract the structured output from RunResult using final_output_as
-            return result.final_output_as(InstrumentClassification)
+            classification = result.final_output_as(InstrumentClassification)
+            full_json = classification.model_dump_json()
+            logger.info(f"Classification rationale: {classification.rationale} Full object: {full_json}")
+            return classification
 
     except Exception as e:
         logger.error(f"Error classifying {symbol}: {e}")

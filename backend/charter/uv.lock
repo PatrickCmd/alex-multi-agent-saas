@@ -105,6 +105,23 @@ requires-dist = [
 ]
 
 [[package]]
+name = "alex-guardrails"
+version = "0.1.0"
+source = { editable = "../guardrails" }
+dependencies = [
+    { name = "tenacity" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "tenacity", specifier = ">=8.2.0" }]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "pytest", specifier = ">=8.0.0" },
+    { name = "pytest-asyncio", specifier = ">=0.23.0" },
+]
+
+[[package]]
 name = "annotated-types"
 version = "0.7.0"
 source = { registry = "https://pypi.org/simple" }
@@ -266,6 +283,7 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "alex-database" },
+    { name = "alex-guardrails" },
     { name = "boto3" },
     { name = "langfuse" },
     { name = "openai-agents", extra = ["litellm"] },
@@ -278,6 +296,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "alex-database", editable = "../database" },
+    { name = "alex-guardrails", editable = "../guardrails" },
     { name = "boto3", specifier = ">=1.40.9" },
     { name = "langfuse", specifier = ">=3.3.4" },
     { name = "openai-agents", extras = ["litellm"], specifier = ">=0.2.6" },

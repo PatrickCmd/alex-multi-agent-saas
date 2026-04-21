@@ -21,12 +21,16 @@ except ImportError:
 # Import database package
 from src import Database
 
+# Import shared guardrails
+from guardrails import validate_chart_data
+
 from templates import CHARTER_INSTRUCTIONS
 from agent import create_agent
 from observability import observe
 
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
+
 
 @retry(
     retry=retry_if_exception_type(RateLimitError),
@@ -53,6 +57,18 @@ async def run_charter_agent(job_id: str, portfolio_data: Dict[str, Any], db=None
             input=task,
             max_turns=5  # Reduced since we expect one-shot JSON response
         )
+
+        # Validate output
+        is_valid, error_msg, parsed_data = validate_chart_data(result.final_output)
+
+        if not is_valid:
+            logger.error(f"Charter agent produced invalid output for job {job_id}: {error_msg}")
+            # Return safe fallback
+            return json.dumps({
+                "charts": [],
+                "error": "Unable to generate charts at this time"
+            })
+
         
         # Extract and parse JSON from the output
         output = result.final_output

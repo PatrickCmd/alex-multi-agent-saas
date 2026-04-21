@@ -7,6 +7,7 @@ import logging
 from typing import Dict, Any
 
 from agents.extensions.models.litellm_model import LitellmModel
+from guardrails import sanitize_user_input
 
 from templates import CHARTER_INSTRUCTIONS, create_charter_task
 
@@ -25,7 +26,7 @@ def analyze_portfolio(portfolio_data: Dict[str, Any]) -> str:
 
     # Calculate position values and totals
     for account in portfolio_data.get("accounts", []):
-        account_name = account.get("name", "Unknown")
+        account_name = sanitize_user_input(account.get("name", "Unknown"))
         account_type = account.get("type", "unknown")
         # Handle None or missing cash_balance
         cash_balance = account.get("cash_balance")

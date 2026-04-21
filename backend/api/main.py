@@ -36,6 +36,18 @@ load_dotenv(override=True)
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+
+class StructuredLogger:
+    @staticmethod
+    def log_event(event_type, user_id=None, details=None):
+        log_entry = {
+            "timestamp": datetime.utcnow().isoformat(),
+            "event_type": event_type,
+            "user_id": user_id,
+            "details": details
+        }
+        logger.info(json.dumps(log_entry))
+
 # Initialize FastAPI app
 app = FastAPI(
     title="Alex Financial Advisor API",
@@ -160,6 +172,11 @@ async def get_or_create_user(
         user = db.users.find_by_clerk_id(clerk_user_id)
 
         if user:
+            StructuredLogger.log_event(
+                "USER_EXISTS",
+                user_id=user.clerk_user_id,
+                details={"accounts": user.clerk_user_id}
+            )
             return UserResponse(user=user, created=False)
 
         # Create new user with defaults from JWT token
@@ -182,6 +199,11 @@ async def get_or_create_user(
         # Fetch the created user
         created_user = db.users.find_by_clerk_id(clerk_user_id)
         logger.info(f"Created new user: {clerk_user_id}")
+        StructuredLogger.log_event(
+            "USER_CREATED",
+            user_id=created_user.clerk_user_id,
+            details={"accounts": user_data}
+        )
 
         return UserResponse(user=created_user, created=True)
 
@@ -213,6 +235,11 @@ async def update_user(user_update: UserUpdate, clerk_user_id: str = Depends(get_
 
         # Return updated user
         updated_user = db.users.find_by_clerk_id(clerk_user_id)
+        StructuredLogger.log_event(
+            "USER_UPDATED",
+            user_id=updated_user.clerk_user_id,
+            details={"accounts": updated_user}
+        )
         return updated_user
 
     except Exception as e:
@@ -226,6 +253,11 @@ async def list_accounts(clerk_user_id: str = Depends(get_current_user_id)):
     try:
         # Get accounts for user
         accounts = db.accounts.find_by_user(clerk_user_id)
+        StructuredLogger.log_event(
+            "USER_LIST_ACCOUNTS",
+            user_id=clerk_user_id,
+            details={"accounts": accounts}
+        )
         return accounts
 
     except Exception as e:
@@ -252,6 +284,11 @@ async def create_account(account: AccountCreate, clerk_user_id: str = Depends(ge
 
         # Return created account
         created_account = db.accounts.find_by_id(account_id)
+        StructuredLogger.log_event(
+            "USER_ACCOUNT_CREATED",
+            user_id=user.clerk_user_id,
+            details={"accounts": created_account}
+        )
         return created_account
 
     except Exception as e:
@@ -278,6 +315,11 @@ async def update_account(account_id: str, account_update: AccountUpdate, clerk_u
 
         # Return updated account
         updated_account = db.accounts.find_by_id(account_id)
+        StructuredLogger.log_event(
+            "USER_ACCOUNT_UPDATED",
+            user_id=clerk_user_id,
+            details={"accounts": updated_account}
+        )
         return updated_account
 
     except HTTPException:
@@ -307,6 +349,11 @@ async def delete_account(account_id: str, clerk_user_id: str = Depends(get_curre
 
         # Delete the account
         db.accounts.delete(account_id)
+        StructuredLogger.log_event(
+            "USER_ACCOUNT_DELETED",
+            user_id=clerk_user_id,
+            details={"accounts": account_id}
+        )
 
         return {"message": "Account deleted successfully"}
 
@@ -341,6 +388,12 @@ async def list_positions(account_id: str, clerk_user_id: str = Depends(get_curre
                 **pos,
                 'instrument': instrument
             })
+        
+        StructuredLogger.log_event(
+            "USER_LIST_POSITIONS",
+            user_id=clerk_user_id,
+            details={"positions": formatted_positions}
+        )
 
         return {"positions": formatted_positions}
 
@@ -402,6 +455,11 @@ async def create_position(position: PositionCreate, clerk_user_id: str = Depends
 
         # Return created position
         created_position = db.positions.find_by_id(position_id)
+        StructuredLogger.log_event(
+            "USER_POSITION_CREATED",
+            user_id=clerk_user_id,
+            details={"position": created_position}
+        )
         return created_position
 
     except HTTPException:

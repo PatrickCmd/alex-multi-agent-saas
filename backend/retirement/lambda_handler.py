@@ -13,11 +13,6 @@ from agents import Agent, Runner, trace
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 from litellm.exceptions import RateLimitError
 
-
-class AgentTemporaryError(Exception):
-    """Temporary error that should trigger retry"""
-    pass
-
 try:
     from dotenv import load_dotenv
     load_dotenv(override=True)
@@ -26,6 +21,9 @@ except ImportError:
 
 # Import database package
 from src import Database
+
+# Import shared guardrails
+from guardrails import AgentTemporaryError, truncate_response
 
 from templates import RETIREMENT_INSTRUCTIONS
 from agent import create_agent
@@ -102,22 +100,25 @@ async def run_retirement_agent(job_id: str, portfolio_data: Dict[str, Any]) -> D
                 raise AgentTemporaryError(f"Temporary error: {e}")
             raise  # Re-raise non-retryable errors
         
+        # Cap response size before persisting
+        final_output = truncate_response(result.final_output)
+
         # Save the analysis to database
         retirement_payload = {
-            'analysis': result.final_output,
+            'analysis': final_output,
             'generated_at': datetime.utcnow().isoformat(),
             'agent': 'retirement'
         }
-        
+
         success = db.jobs.update_retirement(job_id, retirement_payload)
-        
+
         if not success:
             logger.error(f"Failed to save retirement analysis for job {job_id}")
-        
+
         return {
             'success': success,
             'message': 'Retirement analysis completed' if success else 'Analysis completed but failed to save',
-            'final_output': result.final_output
+            'final_output': final_output
         }
 
 def lambda_handler(event, context):

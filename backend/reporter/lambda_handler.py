@@ -4,6 +4,7 @@ Report Writer Agent Lambda Handler
 
 import os
 import json
+import time
 import asyncio
 import logging
 from typing import Dict, Any
@@ -27,7 +28,7 @@ except ImportError:
 from src import Database
 
 # Import shared guardrails
-from guardrails import truncate_response
+from guardrails import AuditLogger, truncate_response
 
 from templates import REPORTER_INSTRUCTIONS
 from agent import create_agent, ReporterContext
@@ -63,14 +64,25 @@ async def run_reporter_agent(
             name="Report Writer", instructions=REPORTER_INSTRUCTIONS, model=model, tools=tools
         )
 
+        start = time.perf_counter()
         result = await Runner.run(
             agent,
             input=task,
             context=context,  # Pass the context
             max_turns=10,
         )
+        duration_ms = int((time.perf_counter() - start) * 1000)
 
         response = result.final_output
+
+        AuditLogger.log_ai_decision(
+            agent_name="Reporter",
+            job_id=job_id,
+            input_data={"job_id": job_id, "user_data": user_data},
+            output_data=response,
+            model_used=os.getenv("BEDROCK_MODEL_ID", "unknown"),
+            duration_ms=duration_ms,
+        )
 
         if observability:
             with observability.start_as_current_span(name="judge") as span:

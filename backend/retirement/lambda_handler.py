@@ -4,6 +4,7 @@ Retirement Specialist Agent Lambda Handler
 
 import os
 import json
+import time
 import asyncio
 import logging
 from typing import Dict, Any
@@ -23,7 +24,7 @@ except ImportError:
 from src import Database
 
 # Import shared guardrails
-from guardrails import AgentTemporaryError, truncate_response
+from guardrails import AgentTemporaryError, AuditLogger, truncate_response
 
 from templates import RETIREMENT_INSTRUCTIONS
 from agent import create_agent
@@ -84,6 +85,7 @@ async def run_retirement_agent(job_id: str, portfolio_data: Dict[str, Any]) -> D
             tools=tools  # Empty list now
         )
         
+        start = time.perf_counter()
         try:
             result = await Runner.run(
                 agent,
@@ -99,7 +101,17 @@ async def run_retirement_agent(job_id: str, portfolio_data: Dict[str, Any]) -> D
                 logger.warning(f"Retirement temporary error: {e}")
                 raise AgentTemporaryError(f"Temporary error: {e}")
             raise  # Re-raise non-retryable errors
-        
+        duration_ms = int((time.perf_counter() - start) * 1000)
+
+        AuditLogger.log_ai_decision(
+            agent_name="Retirement",
+            job_id=job_id,
+            input_data={"job_id": job_id, "user_preferences": user_preferences},
+            output_data=result.final_output,
+            model_used=os.getenv("BEDROCK_MODEL_ID", "unknown"),
+            duration_ms=duration_ms,
+        )
+
         # Cap response size before persisting
         final_output = truncate_response(result.final_output)
 

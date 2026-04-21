@@ -4,6 +4,7 @@ Financial Planner Orchestrator Lambda Handler
 
 import os
 import json
+import time
 import asyncio
 import logging
 from typing import Dict, Any
@@ -20,6 +21,9 @@ except ImportError:
 
 # Import database package
 from src import Database
+
+# Import shared guardrails
+from guardrails import AuditLogger
 
 from templates import ORCHESTRATOR_INSTRUCTIONS
 from agent import create_agent, handle_missing_instruments, load_portfolio_summary
@@ -67,13 +71,24 @@ async def run_orchestrator(job_id: str) -> None:
                 tools=tools
             )
             
+            start = time.perf_counter()
             result = await Runner.run(
                 agent,
                 input=task,
                 context=context,
                 max_turns=20
             )
-            
+            duration_ms = int((time.perf_counter() - start) * 1000)
+
+            AuditLogger.log_ai_decision(
+                agent_name="Planner",
+                job_id=job_id,
+                input_data=portfolio_summary,
+                output_data=result.final_output,
+                model_used=os.getenv("BEDROCK_MODEL_ID", "unknown"),
+                duration_ms=duration_ms,
+            )
+
             # Mark job as completed after all agents finish
             db.jobs.update_status(job_id, "completed")
             logger.info(f"Planner: Job {job_id} completed successfully")

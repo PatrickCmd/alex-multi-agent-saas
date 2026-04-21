@@ -4,6 +4,7 @@ Chart Maker Agent Lambda Handler
 
 import os
 import json
+import time
 import asyncio
 import logging
 from typing import Dict, Any
@@ -22,7 +23,7 @@ except ImportError:
 from src import Database
 
 # Import shared guardrails
-from guardrails import validate_chart_data
+from guardrails import AuditLogger, validate_chart_data
 
 from templates import CHARTER_INSTRUCTIONS
 from agent import create_agent
@@ -52,14 +53,25 @@ async def run_charter_agent(job_id: str, portfolio_data: Dict[str, Any], db=None
             model=model
         )
         
+        start = time.perf_counter()
         result = await Runner.run(
             agent,
             input=task,
             max_turns=5  # Reduced since we expect one-shot JSON response
         )
+        duration_ms = int((time.perf_counter() - start) * 1000)
 
         # Extract and parse JSON from the output
         output = result.final_output
+
+        AuditLogger.log_ai_decision(
+            agent_name="Charter",
+            job_id=job_id,
+            input_data={"job_id": job_id, "num_accounts": len(portfolio_data.get("accounts", []))},
+            output_data=output,
+            model_used=os.getenv("BEDROCK_MODEL_ID", "unknown"),
+            duration_ms=duration_ms,
+        )
         logger.info(f"Charter: Agent completed, output length: {len(output) if output else 0}")
         
         # Log the actual output for debugging

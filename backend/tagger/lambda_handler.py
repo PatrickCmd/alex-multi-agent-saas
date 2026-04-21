@@ -5,12 +5,14 @@ Classifies financial instruments and updates the database.
 
 import os
 import json
+import time
 import asyncio
 import logging
 from typing import List, Dict, Any
 
 from src import Database
 from src.schemas import InstrumentCreate
+from guardrails import AuditLogger
 from agent import tag_instruments, classification_to_db_format
 from observability import observe
 
@@ -117,8 +119,22 @@ def lambda_handler(event, context):
                     'body': json.dumps({'error': 'No instruments provided'})
                 }
 
+            # Tagger has no job_id; use the Lambda request id for audit correlation.
+            audit_job_id = getattr(context, "aws_request_id", "tagger-batch") if context else "tagger-batch"
+
             # Process all instruments in a single async context
+            start = time.perf_counter()
             result = asyncio.run(process_instruments(instruments))
+            duration_ms = int((time.perf_counter() - start) * 1000)
+
+            AuditLogger.log_ai_decision(
+                agent_name="Tagger",
+                job_id=audit_job_id,
+                input_data={"instruments": instruments},
+                output_data=result,
+                model_used=os.getenv("BEDROCK_MODEL_ID", "unknown"),
+                duration_ms=duration_ms,
+            )
 
             return {
                 'statusCode': 200,

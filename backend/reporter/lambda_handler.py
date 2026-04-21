@@ -26,6 +26,9 @@ except ImportError:
 # Import database package
 from src import Database
 
+# Import shared guardrails
+from guardrails import truncate_response
+
 from templates import REPORTER_INSTRUCTIONS
 from agent import create_agent, ReporterContext
 from observability import observe
@@ -80,6 +83,9 @@ async def run_reporter_agent(
                 if score < GUARD_AGAINST_SCORE:
                     logger.error(f"Reporter score is too low: {score}")
                     response = "I'm sorry, I'm not able to generate a report for you. Please try again later."
+
+        # Cap response size before persisting to protect DB and downstream consumers
+        response = truncate_response(response)
 
         # Save the report to database
         report_payload = {

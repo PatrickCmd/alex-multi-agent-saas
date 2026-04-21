@@ -66,11 +66,13 @@ def package_lambda():
             f"{temp_path}:/build",
             "-v",
             f"{backend_dir}/database:/database",
+            "-v",
+            f"{backend_dir}/guardrails:/guardrails",
             "--entrypoint",
             "/bin/bash",
             "public.ecr.aws/lambda/python:3.12",
             "-c",
-            """cd /build && pip install --target ./package -r requirements.txt && pip install --target ./package --no-deps /database""",
+            """cd /build && pip install --target ./package -r requirements.txt && pip install --target ./package --no-deps /database && pip install --target ./package --no-deps /guardrails""",
         ]
 
         run_command(docker_cmd)

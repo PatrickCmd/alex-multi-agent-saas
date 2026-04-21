@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 from agents import function_tool, RunContextWrapper
 from agents.extensions.models.litellm_model import LitellmModel
+from guardrails import sanitize_user_input
 
 logger = logging.getLogger()
 
@@ -72,7 +73,7 @@ def format_portfolio_for_analysis(portfolio_data: Dict[str, Any], user_data: Dic
     ]
 
     for account in portfolio_data.get("accounts", []):
-        name = account.get("name", "Unknown")
+        name = sanitize_user_input(account.get("name", "Unknown"))
         cash = float(account.get("cash_balance", 0))
         lines.append(f"\n{name} (${cash:,.2f} cash):")
 

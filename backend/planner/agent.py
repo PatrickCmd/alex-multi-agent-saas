@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 from agents import function_tool, RunContextWrapper
 from agents.extensions.models.litellm_model import LitellmModel
+from guardrails import AgentTemporaryError, retry_agent_invoke
 
 logger = logging.getLogger()
 
@@ -32,10 +33,14 @@ class PlannerContext:
     job_id: str
 
 
+_RETRYABLE_MARKERS = ("throttl", "timeout", "toomanyrequests")
+
+
+@retry_agent_invoke
 async def invoke_lambda_agent(
     agent_name: str, function_name: str, payload: Dict[str, Any]
 ) -> Dict[str, Any]:
-    """Invoke a Lambda function for an agent."""
+    """Invoke a Lambda function for an agent, retrying on transient errors."""
 
     # For local testing with mocked agents
     if MOCK_LAMBDAS:
@@ -66,7 +71,14 @@ async def invoke_lambda_agent(
         logger.info(f"{agent_name} completed successfully")
         return result
 
+    except AgentTemporaryError:
+        # Already classified as retryable; let tenacity retry.
+        raise
     except Exception as e:
+        err_text = str(e).lower()
+        if any(marker in err_text for marker in _RETRYABLE_MARKERS):
+            logger.warning(f"{agent_name}: transient error, will retry: {e}")
+            raise AgentTemporaryError(str(e))
         logger.error(f"Error invoking {agent_name}: {e}")
         return {"error": str(e)}
 

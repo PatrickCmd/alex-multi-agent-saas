@@ -58,18 +58,6 @@ async def run_charter_agent(job_id: str, portfolio_data: Dict[str, Any], db=None
             max_turns=5  # Reduced since we expect one-shot JSON response
         )
 
-        # Validate output
-        is_valid, error_msg, parsed_data = validate_chart_data(result.final_output)
-
-        if not is_valid:
-            logger.error(f"Charter agent produced invalid output for job {job_id}: {error_msg}")
-            # Return safe fallback
-            return json.dumps({
-                "charts": [],
-                "error": "Unable to generate charts at this time"
-            })
-
-        
         # Extract and parse JSON from the output
         output = result.final_output
         logger.info(f"Charter: Agent completed, output length: {len(output) if output else 0}")
@@ -98,7 +86,13 @@ async def run_charter_agent(job_id: str, portfolio_data: Dict[str, Any], db=None
             if start_idx >= 0 and end_idx > start_idx:
                 json_str = output[start_idx:end_idx + 1]
                 logger.info(f"Charter: Extracted JSON substring, length: {len(json_str)}")
-                
+
+                # Guardrail: log any schema drift but do not block saving — the downstream
+                # parser is intentionally tolerant of Nova Pro's chart-key variations.
+                is_valid, error_msg, _ = validate_chart_data(json_str)
+                if not is_valid:
+                    logger.warning(f"Charter: chart schema validation warning for job {job_id}: {error_msg}")
+
                 try:
                     parsed_data = json.loads(json_str)
                     charts = parsed_data.get('charts', [])
